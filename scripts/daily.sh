@@ -5,10 +5,14 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p data
 
-if [ -x ".venv/bin/python" ]; then
+# launchd 的 PATH 只有 /usr/bin:/bin，系统自带 python3 没有装依赖。
+# install_launchd.sh 会把解释器路径写进 RADAR_PYTHON 环境变量。
+if [ -n "${RADAR_PYTHON:-}" ]; then
+  PY="$RADAR_PYTHON"
+elif [ -x ".venv/bin/python" ]; then
   PY=".venv/bin/python"
 else
-  PY="python3"
+  PY="$(command -v python3)"
 fi
 
 "$PY" -m radar push >> data/daily.log 2>&1

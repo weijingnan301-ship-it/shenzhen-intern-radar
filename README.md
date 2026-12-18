@@ -97,6 +97,9 @@ python -m radar push              # 发飞书（需要 .env 里的 FEISHU_WEBHOO
 ```
 
 定时任务运行 `scripts/daily.sh`（等价于 `python -m radar push`），日志写到 `data/daily.log`。
+安装脚本会把「装了依赖的 python3」（优先 `.venv/bin/python`）写进 plist 的 `RADAR_PYTHON`；
+因为 launchd 的 PATH 只有 `/usr/bin:/bin`，系统自带 python3 没有 httpx 等依赖。
+如果自动探测不对，可用 `RADAR_PYTHON=/path/to/python3 ./scripts/install_launchd.sh` 指定。
 
 **去重**：`radar push` 默认把已成功推送的链接记到 `data/seen.json`（可用 `--state` 换路径），
 第二天再跑只推「新命中」；已推送过的会被跳过。没有新命中时跳过发送，不会每天重复铺同一条。
