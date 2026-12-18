@@ -1,0 +1,14 @@
+# secrets & local config
+.env
+config.yaml
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/
+
+# runtime output
+data/
+*.log

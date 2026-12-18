@@ -1,0 +1,39 @@
+# 复制为 config.yaml 后修改。
+# config.yaml 已在 .gitignore 中，不会上传到 GitHub。
+
+city: 深圳
+
+# 命中以下任一关键词，就认为这条内容提到「深圳」
+city_keywords:
+  - 深圳
+  - 福田
+  - 南山
+  - 罗湖
+  - 宝安
+  - 龙岗
+  - 龙华
+  - 坪山
+  - 光明
+  - 盐田
+  - 大鹏
+  - 前海
+
+# 必须命中以下任一关键词（岗位信号）
+include_keywords:
+  - 实习
+  - 继任
+  - 急招
+  - 内推
+  - 招聘
+
+# 命中则直接丢弃
+exclude_keywords:
+  - 已招满
+
+timeout: 30
+
+# 把你在 we-mp-rss / Wechat2RSS / RSSHub 里拿到的 RSS 地址填在这里
+feeds:
+  - name: 示例公众号
+    url: https://example.com/feed.xml
+    source: wechat

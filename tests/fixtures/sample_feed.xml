@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>测试招聘号</title>
+    <link>https://example.com/</link>
+    <description>用于测试的示例 RSS</description>
+
+    <item>
+      <title>深圳南山 招继任 互联网运营实习 急招</title>
+      <link>https://example.com/posts/1</link>
+      <description>&lt;p&gt;岗位职责：协助运营，&lt;b&gt;急招&lt;/b&gt;，可尽快到岗。&lt;/p&gt;</description>
+      <pubDate>Thu, 18 Dec 2026 10:00:00 +0800</pubDate>
+      <guid>https://example.com/posts/1</guid>
+    </item>
+
+    <item>
+      <title>北京某公司招实习生</title>
+      <link>https://example.com/posts/2</link>
+      <description>Base 北京，日常实习。</description>
+      <pubDate>Thu, 18 Dec 2026 09:00:00 +0800</pubDate>
+      <guid>https://example.com/posts/2</guid>
+    </item>
+
+    <item>
+      <title>深圳福田 法务实习 已招满</title>
+      <link>https://example.com/posts/3</link>
+      <description>感谢关注，已招满。</description>
+      <pubDate>Thu, 18 Dec 2026 08:00:00 +0800</pubDate>
+      <guid>https://example.com/posts/3</guid>
+    </item>
+
+    <item>
+      <title>深圳 实习</title>
+      <link>https://example.com/posts/4</link>
+      <description>急招继任，深圳本地。</description>
+      <pubDate>Thu, 18 Dec 2026 07:00:00 +0800</pubDate>
+      <guid>https://example.com/posts/4</guid>
+    </item>
+  </channel>
+</rss>
