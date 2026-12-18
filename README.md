@@ -2,7 +2,7 @@
 
 一个给自己用的「深圳实习 / 继任机会监控」MVP。
 
-当前完成 **Stage 1 + Stage 2**：公众号 → RSS → 关键词过滤 → LLM 结构化 + 四维打分 + 可信度分级 → 命令行输出。
+当前完成 **Stage 1 + Stage 2 + Stage 3**：公众号 → RSS → 关键词过滤 → LLM 结构化 + 四维打分 + 可信度分级 → 飞书推送 + Mac 定时任务。
 
 ## 工作流
 
@@ -19,7 +19,10 @@
    radar analyze  （DeepSeek：结构化提取 + 四维打分 + 反诈可信度分级）
         │          公司 35% · 薪资 25% · 地点 20% · 急迫度 20%
         ▼
-   排序输出    总分 0–5；可信度 A / B / C
+   radar push     （生成 digest → 飞书机器人 webhook）
+        │
+        ▼
+   每日定时     macOS launchd，每天 9:00 自动跑一次
 ```
 
 ## 快速开始
@@ -37,6 +40,11 @@ python -m radar fetch --json --limit 5
 cp .env.example .env
 # 在 .env 里填入 DEEPSEEK_API_KEY，然后：
 python -m radar analyze
+
+python -m radar push --dry-run    # 只打印 digest，不发飞书
+python -m radar push              # 发飞书（需要 .env 里的 FEISHU_WEBHOOK）
+
+./scripts/install_launchd.sh      # 每天 9:00 自动跑（可传 HOUR MINUTE，如 8 30）
 ```
 
 `fetch` 输出示例：
@@ -75,6 +83,20 @@ python -m radar analyze
 
 使用环境变量 `DEEPSEEK_MODEL` 可覆盖模型（默认 `deepseek-chat`）。没有 `DEEPSEEK_API_KEY` 时 `radar analyze` 会提示并退出，不会发请求。
 
+## Stage 3：飞书推送 + 本地定时
+
+1. 在飞书群里添加「自定义机器人」，把 webhook 填进 `.env` 的 `FEISHU_WEBHOOK`。
+2. 先试跑 `python -m radar push --dry-run`（只打印 digest，不发请求），确认没问题后去掉 `--dry-run`。
+3. 本地定时（macOS launchd）：
+
+```bash
+./scripts/install_launchd.sh        # 默认每天 9:00
+./scripts/install_launchd.sh 8 30   # 每天 8:30
+./scripts/uninstall_launchd.sh      # 卸载
+```
+
+定时任务运行 `scripts/daily.sh`（等价于 `python -m radar push`），日志写到 `data/daily.log`。
+
 ## 配置（config.yaml）
 
 `config.yaml` 已被 `.gitignore`，不会上传到 GitHub。
@@ -104,15 +126,20 @@ python -m radar analyze
 radar/
   __init__.py
   __main__.py        # python -m radar
-  cli.py             # argparse: fetch / analyze
+  cli.py             # argparse: fetch / analyze / push
   config.py          # YAML 配置 + 默认关键词
   models.py          # Post 数据模型
   filters.py         # 关键词过滤 + 打分
   pipeline.py        # collect → filter
   analysis.py        # LLM 结构化 + 四维打分 + 可信度分级
   llm.py             # DeepSeek chat/completions 客户端
+  digest.py          # 纯文本每日 digest
+  notify.py          # 飞书自定义机器人 webhook
   sources/rss.py     # RSS 2.0 / Atom 解析
-tests/               # 21 个测试
+scripts/
+  daily.sh           # 定时入口
+  install_launchd.sh / uninstall_launchd.sh
+tests/               # 25 个测试
 config.example.yaml
 ```
 
@@ -126,7 +153,8 @@ python -m pytest -q
 
 - [x] **Stage 1**：公众号 RSS → 关键词过滤 → 命令行输出
 - [x] **Stage 2**：LLM 结构化提取（公司/岗位/地点/薪资/急迫度）+ 四维打分 + 可信度（反诈）分级（单元测试通过，待真实 API key 实测）
-- [ ] **Stage 3**：飞书机器人每日推送 + 本地 Mac 定时任务
+- [x] **Stage 3**：飞书机器人每日推送 + 本地 Mac 定时任务（代码完成，未用真实 webhook/定时实测）
+- [ ] 用真实 RSS + DEEPSEEK_API_KEY + FEISHU_WEBHOOK 跑通全链路（待你的配置）
 - [ ] 小红书数据源接入（xhs / xhs-cli-headless，先验证数据源）
 - [x] GitHub 公开仓库 + 复盘
 

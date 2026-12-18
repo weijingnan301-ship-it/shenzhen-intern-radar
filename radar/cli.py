@@ -8,7 +8,9 @@ import sys
 
 from .analysis import analyze_posts
 from .config import Config, load_config
+from .digest import build_digest
 from .llm import llm_from_env
+from .notify import NotifyError, feishu_webhook_from_env, send_feishu
 from .pipeline import run
 
 
@@ -29,6 +31,11 @@ def _build_parser() -> argparse.ArgumentParser:
     analyze.add_argument("--config", default="config.yaml", help="配置文件路径")
     analyze.add_argument("--json", action="store_true", help="输出 JSON")
     analyze.add_argument("--limit", type=int, default=None, help="只分析前 N 条")
+
+    push = sub.add_parser("push", help="抓取 → 过滤 → LLM 分析 → 飞书推送")
+    push.add_argument("--config", default="config.yaml", help="配置文件路径")
+    push.add_argument("--limit", type=int, default=None, help="只推送前 N 条")
+    push.add_argument("--dry-run", action="store_true", help="只打印 digest，不发送飞书")
 
     return parser
 
@@ -99,6 +106,34 @@ def main(argv: list[str] | None = None) -> int:
                     print(f"   可信度理由：{'；'.join(item.trust_reasons)}")
                 print(f"   {item.link}")
                 print()
+        return 0
+
+    if args.command == "push":
+        llm = llm_from_env()
+        if llm is None:
+            print(
+                "没有找到 DEEPSEEK_API_KEY：请把 .env.example 复制为 .env 并填入 key 后再运行。",
+                file=sys.stderr,
+            )
+            return 2
+        results = analyze_posts(hits, llm.chat_json)
+        digest = build_digest(results)
+        if args.dry_run:
+            print(digest)
+            return 0
+        webhook = feishu_webhook_from_env()
+        if not webhook:
+            print(
+                "没有找到 FEISHU_WEBHOOK：请在 .env 中填入飞书机器人 webhook。",
+                file=sys.stderr,
+            )
+            return 2
+        try:
+            send_feishu(webhook, digest)
+        except NotifyError as exc:
+            print(f"飞书推送失败：{exc}", file=sys.stderr)
+            return 1
+        print(f"已推送 {len(results)} 条到飞书。")
         return 0
 
     return 0
