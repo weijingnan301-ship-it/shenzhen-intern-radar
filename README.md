@@ -2,7 +2,7 @@
 
 一个给自己用的「深圳实习 / 继任机会监控」MVP。
 
-当前完成 **Stage 1**：公众号 → RSS → 关键词过滤 → 命令行输出。
+当前完成 **Stage 1 + Stage 2**：公众号 → RSS → 关键词过滤 → LLM 结构化 + 四维打分 + 可信度分级 → 命令行输出。
 
 ## 工作流
 
@@ -16,7 +16,10 @@
    关键词过滤   必须命中「深圳 / 区」且命中「实习 / 继任 / 急招 / 内推 / 招聘」
         │        排除「已招满」
         ▼
-   打分排序    标题命中 > 正文命中；标题出现城市名再加分
+   radar analyze  （DeepSeek：结构化提取 + 四维打分 + 反诈可信度分级）
+        │          公司 35% · 薪资 25% · 地点 20% · 急迫度 20%
+        ▼
+   排序输出    总分 0–5；可信度 A / B / C
 ```
 
 ## 快速开始
@@ -30,9 +33,13 @@ cp config.example.yaml config.yaml
 
 python -m radar fetch
 python -m radar fetch --json --limit 5
+
+cp .env.example .env
+# 在 .env 里填入 DEEPSEEK_API_KEY，然后：
+python -m radar analyze
 ```
 
-输出示例：
+`fetch` 输出示例：
 
 ```
 共 1 条命中：
@@ -41,6 +48,32 @@ python -m radar fetch --json --limit 5
    某公众号 · Thu, 18 Dec 2026 10:00:00 +0800
    https://example.com/posts/1
 ```
+
+`analyze` 输出示例：
+
+```
+共分析 1 条：
+
+1. [3.95/5 · 可信度 B] 深圳南山 招继任 互联网运营实习 急招
+   示例科技 · 运营实习生 · 深圳南山 · 150元/天
+   深圳南山运营实习急招继任
+   可信度理由：公众号招聘帖
+   https://example.com/posts/1
+```
+
+## Stage 2：LLM 结构化提取 + 打分 + 可信度
+
+`radar analyze` 把过滤后的每条帖子发给 DeepSeek（`deepseek-chat`，OpenAI 兼容接口），返回 JSON：
+
+- **结构化字段**：company / role / location / salary / urgency / contact / is_internship / is_succession / summary
+- **四维打分（各 0–5）**：company（公司平台）35% · salary（薪资吸引力）25% · location（深圳通勤）20% · urgency（急迫度）20%，加权为 `total`（0–5）
+- **可信度（反诈）分级**：A = 信息完整可核验；B = 正常公众号帖、无法完全核验；C = 可疑
+
+规则兜底（不依赖 LLM 的判断）：
+- 文案命中「押金 / 培训费 / 报名费 / 先交钱 / 转账 / 刷单 / 身份证号 / 银行卡号 / 验证码」等风险词 → 直接降为 **C**
+- 要标 **A**，必须同时有公司名和联系方式，否则降为 **B**
+
+使用环境变量 `DEEPSEEK_MODEL` 可覆盖模型（默认 `deepseek-chat`）。没有 `DEEPSEEK_API_KEY` 时 `radar analyze` 会提示并退出，不会发请求。
 
 ## 配置（config.yaml）
 
@@ -71,13 +104,15 @@ python -m radar fetch --json --limit 5
 radar/
   __init__.py
   __main__.py        # python -m radar
-  cli.py             # argparse: fetch
+  cli.py             # argparse: fetch / analyze
   config.py          # YAML 配置 + 默认关键词
   models.py          # Post 数据模型
   filters.py         # 关键词过滤 + 打分
   pipeline.py        # collect → filter
+  analysis.py        # LLM 结构化 + 四维打分 + 可信度分级
+  llm.py             # DeepSeek chat/completions 客户端
   sources/rss.py     # RSS 2.0 / Atom 解析
-tests/               # 11 个测试
+tests/               # 21 个测试
 config.example.yaml
 ```
 
@@ -90,10 +125,10 @@ python -m pytest -q
 ## Roadmap
 
 - [x] **Stage 1**：公众号 RSS → 关键词过滤 → 命令行输出
-- [ ] **Stage 2**：LLM 结构化提取（公司/岗位/地点/薪资/急迫度）+ 四维打分 + 可信度（反诈）分级
+- [x] **Stage 2**：LLM 结构化提取（公司/岗位/地点/薪资/急迫度）+ 四维打分 + 可信度（反诈）分级（单元测试通过，待真实 API key 实测）
 - [ ] **Stage 3**：飞书机器人每日推送 + 本地 Mac 定时任务
 - [ ] 小红书数据源接入（xhs / xhs-cli-headless，先验证数据源）
-- [ ] GitHub 公开仓库 + 复盘
+- [x] GitHub 公开仓库 + 复盘
 
 ## 合规与免责声明
 
