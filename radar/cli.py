@@ -12,6 +12,7 @@ from .digest import build_digest
 from .llm import llm_from_env
 from .notify import NotifyError, feishu_webhook_from_env, send_feishu
 from .pipeline import run
+from .state import load_seen, post_key, save_seen, split_new
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -36,6 +37,11 @@ def _build_parser() -> argparse.ArgumentParser:
     push.add_argument("--config", default="config.yaml", help="配置文件路径")
     push.add_argument("--limit", type=int, default=None, help="只推送前 N 条")
     push.add_argument("--dry-run", action="store_true", help="只打印 digest，不发送飞书")
+    push.add_argument(
+        "--state",
+        default="data/seen.json",
+        help="已推送的链接记录，避免每天重复推送（默认 data/seen.json）",
+    )
 
     return parser
 
@@ -117,7 +123,14 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 2
         results = analyze_posts(hits, llm.chat_json)
-        digest = build_digest(results)
+        seen = load_seen(args.state)
+        new_results, skipped = split_new(results, seen)
+        if not new_results:
+            print(
+                f"没有新的命中（已跳过 {len(skipped)} 条已推送过的），不重复推送。"
+            )
+            return 0
+        digest = build_digest(new_results)
         if args.dry_run:
             print(digest)
             return 0
@@ -133,7 +146,11 @@ def main(argv: list[str] | None = None) -> int:
         except NotifyError as exc:
             print(f"飞书推送失败：{exc}", file=sys.stderr)
             return 1
-        print(f"已推送 {len(results)} 条到飞书。")
+
+        # Only remember posts after Feishu accepted them, so a failed send is retried.
+        seen.update(post_key(item) for item in new_results)
+        save_seen(seen, args.state)
+        print(f"已推送 {len(new_results)} 条到飞书（跳过 {len(skipped)} 条已推送过的）。")
         return 0
 
     return 0

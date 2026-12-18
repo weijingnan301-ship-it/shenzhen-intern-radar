@@ -42,7 +42,7 @@ cp .env.example .env
 python -m radar analyze
 
 python -m radar push --dry-run    # 只打印 digest，不发飞书
-python -m radar push              # 发飞书（需要 .env 里的 FEISHU_WEBHOOK）
+python -m radar push              # 发飞书（需要 .env 里的 FEISHU_WEBHOOK，只推新命中）
 
 ./scripts/install_launchd.sh      # 每天 9:00 自动跑（可传 HOUR MINUTE，如 8 30）
 ```
@@ -97,6 +97,10 @@ python -m radar push              # 发飞书（需要 .env 里的 FEISHU_WEBHOO
 
 定时任务运行 `scripts/daily.sh`（等价于 `python -m radar push`），日志写到 `data/daily.log`。
 
+**去重**：`radar push` 默认把已成功推送的链接记到 `data/seen.json`（可用 `--state` 换路径），
+第二天再跑只推「新命中」；已推送过的会被跳过。没有新命中时跳过发送，不会每天重复铺同一条。
+只有飞书返回成功才会写入 seen；发送失败不会记录，下次会自动重试。`--dry-run` 也不会写 seen。
+
 ## 配置（config.yaml）
 
 `config.yaml` 已被 `.gitignore`，不会上传到 GitHub。
@@ -135,11 +139,12 @@ radar/
   llm.py             # DeepSeek chat/completions 客户端
   digest.py          # 纯文本每日 digest
   notify.py          # 飞书自定义机器人 webhook
+  state.py           # 已推送去重状态（data/seen.json）
   sources/rss.py     # RSS 2.0 / Atom 解析
 scripts/
   daily.sh           # 定时入口
   install_launchd.sh / uninstall_launchd.sh
-tests/               # 25 个测试
+tests/               # 29 个测试
 config.example.yaml
 ```
 
@@ -155,6 +160,7 @@ python -m pytest -q
 - [x] **Stage 2**：LLM 结构化提取（公司/岗位/地点/薪资/急迫度）+ 四维打分 + 可信度（反诈）分级（单元测试通过，待真实 API key 实测）
 - [x] **Stage 3**：飞书机器人每日推送 + 本地 Mac 定时任务（代码完成，未用真实 webhook/定时实测）
 - [ ] 用真实 RSS + DEEPSEEK_API_KEY + FEISHU_WEBHOOK 跑通全链路（待你的配置）
+- [x] 每日推送去重（data/seen.json，只推新命中）
 - [ ] 小红书数据源接入（xhs / xhs-cli-headless，先验证数据源）
 - [x] GitHub 公开仓库 + 复盘
 
