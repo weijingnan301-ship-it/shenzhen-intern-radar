@@ -34,6 +34,7 @@ pip install -r requirements.txt
 cp config.example.yaml config.yaml
 # 编辑 config.yaml，把 feeds 里的地址换成你自己的 RSS 订阅地址
 
+python -m radar doctor     # 体检：每个 feed 是否可达 + 两个 key 是否已设置
 python -m radar fetch
 python -m radar fetch --json --limit 5
 
@@ -142,7 +143,7 @@ python -m radar push              # 发飞书（需要 .env 里的 FEISHU_WEBHOO
 radar/
   __init__.py
   __main__.py        # python -m radar
-  cli.py             # argparse: fetch / analyze / push
+  cli.py             # argparse: fetch / analyze / push / doctor
   config.py          # YAML 配置 + 默认关键词
   models.py          # Post 数据模型
   filters.py         # 关键词过滤 + 打分
@@ -156,7 +157,7 @@ radar/
 scripts/
   daily.sh           # 定时入口
   install_launchd.sh / uninstall_launchd.sh
-tests/               # 29 个测试
+tests/               # 34 个测试
 config.example.yaml
 ```
 

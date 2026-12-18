@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+
+from dotenv import load_dotenv
 
 from .analysis import analyze_posts
 from .config import Config, load_config
@@ -12,6 +15,7 @@ from .digest import build_digest
 from .llm import llm_from_env
 from .notify import NotifyError, feishu_webhook_from_env, send_feishu
 from .pipeline import run
+from .sources.rss import fetch_feed
 from .state import load_seen, post_key, save_seen, split_new
 
 
@@ -43,6 +47,9 @@ def _build_parser() -> argparse.ArgumentParser:
         help="已推送的链接记录，避免每天重复推送（默认 data/seen.json）",
     )
 
+    doctor = sub.add_parser("doctor", help="体检：检查 feeds 是否可达、密钥是否已配置")
+    doctor.add_argument("--config", default="config.yaml", help="配置文件路径")
+
     return parser
 
 
@@ -65,12 +72,36 @@ def _load_config(path: str) -> Config | None:
     return config
 
 
+def _diagnose(config: Config) -> int:
+    """Check feed reachability and environment; never calls the LLM or Feishu."""
+    load_dotenv()
+    ok = True
+    print(f"feeds：{len(config.feeds)} 个")
+    for feed in config.feeds:
+        try:
+            posts = fetch_feed(feed, timeout=min(config.timeout, 15.0))
+        except Exception as exc:  # noqa: BLE001 - report any fetch failure
+            ok = False
+            print(f"  [失败] {feed.name}: {type(exc).__name__}: {exc}")
+            continue
+        print(f"  [正常] {feed.name}: {len(posts)} 条")
+    for var in ("DEEPSEEK_API_KEY", "FEISHU_WEBHOOK"):
+        value = os.environ.get(var, "").strip()
+        print(f"{var}: {'已设置' if value else '未设置'}")
+        if not value:
+            ok = False
+    return 0 if ok else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
 
     config = _load_config(args.config)
     if config is None:
         return 2
+
+    if args.command == "doctor":
+        return _diagnose(config)
 
     hits = run(config, limit=args.limit)
 
